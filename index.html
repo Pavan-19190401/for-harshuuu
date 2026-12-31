@@ -859,25 +859,25 @@
       }
 
       function tryLoadSavedOrLocalPhoto() {
-        try {
-          const saved = localStorage.getItem('harshuuu_photo_v1');
-          if (saved) {
-            const img = new Image();
-            img.onload = () => applyPhotoImage(img);
-            img.src = saved;
-            return;
-          }
-        } catch (_) {}
-
-        const candidates = ['harshuuu.jpg', 'harshuuu.png', 'harshuuu.jpeg', 'harshuuu.webp', 'photo.jpg', 'photo.png'];
+        const candidates = ['./harshuuu.jpg?v=2', './harshuuu.png?v=2', './harshuuu.jpeg?v=2', './harshuuu.webp?v=2'];
         let idx = 0;
         function next() {
           if (idx >= candidates.length) {
+            try {
+              const saved = localStorage.getItem('harshuuu_photo_v1');
+              if (saved) {
+                const img = new Image();
+                img.onload = () => applyPhotoImage(img);
+                img.src = saved;
+                return;
+              }
+            } catch (_) {}
             photoHint.classList.remove('hidden');
             controls.classList.add('needs-photo');
             return;
           }
           const img = new Image();
+          img.crossOrigin = 'anonymous';
           img.onload = () => applyPhotoImage(img);
           img.onerror = () => { idx++; next(); };
           img.src = candidates[idx];
@@ -1189,6 +1189,11 @@
          * 21.4s+       : Finale    Central portrait lantern floats amid 32 sky lanterns + fireworks
          * ============================================================== */
 
+        // Celebratory crackers/fireworks arrival bursting across the sky (like before!) + needle-burst vortex
+        once('arr_fw1', elapsed > 0.12, () => spawnWillowFirework(cx - 115 * baseScale, cy - 125 * baseScale, PINK_FW, 95, 4.1));
+        once('arr_fw2', elapsed > 0.48, () => spawnWillowFirework(cx + 120 * baseScale, cy - 95 * baseScale, GOLD_FW, 90, 4.0));
+        once('arr_fw3', elapsed > 0.92, () => spawnWillowFirework(cx, cy - 155 * baseScale, PINK_FW, 86, 3.8));
+        once('arr_fw4', elapsed > 1.38, () => spawnWillowFirework(cx - 70 * baseScale, cy - 45 * baseScale, GOLD_FW, 70, 3.4));
         once('needle_burst', elapsed > 0.05, () => spawnNeedleBurst(cx, cy, baseScale));
 
         // Frame 1 Countdown UI
