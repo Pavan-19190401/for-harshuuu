@@ -668,37 +668,34 @@
         }
 
         // Soft feathered edge matching Frame 3 square portrait inside burgundy silk
-        const mask = document.createElement('canvas');
-        mask.width = size;
-        mask.height = size;
-        const mg = mask.getContext('2d');
-        mg.fillStyle = '#fff';
-        mg.fillRect(0, 0, size, size);
-        // Feather all 4 edges softly
-        const f = 34;
-        let eg = mg.createLinearGradient(0, 0, 0, f);
-        eg.addColorStop(0, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(0,0,0,1)');
-        mg.globalCompositeOperation = 'destination-in';
-        mg.fillStyle = eg; mg.fillRect(0, 0, size, f);
-        mg.fillStyle = '#fff'; mg.fillRect(0, f, size, size - f * 2);
-        eg = mg.createLinearGradient(0, size - f, 0, size);
-        eg.addColorStop(0, 'rgba(0,0,0,1)'); eg.addColorStop(1, 'rgba(0,0,0,0)');
-        mg.fillStyle = eg; mg.fillRect(0, size - f, size, f);
+        const f = 32;
+        const vm = document.createElement('canvas');
+        vm.width = size;
+        vm.height = size;
+        const vg = vm.getContext('2d');
+        const vGrad = vg.createLinearGradient(0, 0, 0, size);
+        vGrad.addColorStop(0, 'rgba(255,255,255,0)');
+        vGrad.addColorStop(f / size, 'rgba(255,255,255,1)');
+        vGrad.addColorStop(1 - f / size, 'rgba(255,255,255,1)');
+        vGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        vg.fillStyle = vGrad;
+        vg.fillRect(0, 0, size, size);
 
         const hm = document.createElement('canvas');
-        hm.width = size; hm.height = size;
+        hm.width = size;
+        hm.height = size;
         const hg = hm.getContext('2d');
-        let hgL = hg.createLinearGradient(0, 0, f, 0);
-        hgL.addColorStop(0, 'rgba(0,0,0,0)'); hgL.addColorStop(1, 'rgba(0,0,0,1)');
-        hg.fillStyle = hgL; hg.fillRect(0, 0, f, size);
-        hg.fillStyle = '#fff'; hg.fillRect(f, 0, size - f * 2, size);
-        let hgR = hg.createLinearGradient(size - f, 0, size, 0);
-        hgR.addColorStop(0, 'rgba(0,0,0,1)'); hgR.addColorStop(1, 'rgba(0,0,0,0)');
-        hg.fillStyle = hgR; hg.fillRect(size - f, 0, f, size);
+        const hGrad = hg.createLinearGradient(0, 0, size, 0);
+        hGrad.addColorStop(0, 'rgba(255,255,255,0)');
+        hGrad.addColorStop(f / size, 'rgba(255,255,255,1)');
+        hGrad.addColorStop(1 - f / size, 'rgba(255,255,255,1)');
+        hGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        hg.fillStyle = hGrad;
+        hg.fillRect(0, 0, size, size);
 
         g.save();
         g.globalCompositeOperation = 'destination-in';
-        g.drawImage(mask, 0, 0);
+        g.drawImage(vm, 0, 0);
         g.drawImage(hm, 0, 0);
         g.restore();
 
@@ -1333,17 +1330,11 @@
           ctx.arc(cx, cardTopY + totalH * 0.45, cw * 0.95, 0, Math.PI * 2);
           ctx.fill();
 
-          // === FOLD 1 (TOP PANEL — vivid pink portrait) ===
+          // === FOLD 1 (TOP PANEL — vivid pink square portrait, zero distortion!) ===
           ctx.drawImage(foldPaperCanvas, cx - cw / 2, cardTopY, cw, panelH);
-          const pSize = cw * 0.72;
-          const pY = cardTopY + panelH * 0.12;
-          // Draw portrait clipped so it stays neatly inside top fold
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(cx - cw / 2, cardTopY, cw, panelH * 1.15);
-          ctx.clip();
-          ctx.drawImage(portraitCanvas, cx - pSize / 2, pY, pSize, Math.min(pSize, panelH * 0.88));
-          ctx.restore();
+          const pSize = Math.min(cw * 0.74, panelH * 0.88);
+          const pY = cardTopY + (panelH - pSize) * 0.5;
+          ctx.drawImage(portraitCanvas, cx - pSize / 2, pY, pSize, pSize);
 
           // === FOLD 2 (MIDDLE PANEL — unfolds downward from bottom of Fold 1!) ===
           if (fold2T > 0.01) {
