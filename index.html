@@ -435,7 +435,10 @@
       }
 
       let envBodyCanvas = null;
-      let envFlapCanvas = null;
+      let envInnerCanvas = null;
+      let envFrontCanvas = null;
+      let envFlapOuterCanvas = null;
+      let envFlapInnerCanvas = null;
       let cardFrameCanvas = null;
       let roseCanvas = null;
       let portraitCanvas = null;
@@ -635,6 +638,25 @@
         return c;
       }
 
+      function drawHeartPattern(g, w, h, alpha) {
+        g.save();
+        g.fillStyle = `rgba(255, 198, 222, ${alpha})`;
+        for (let r = 0; r < 11; r++) {
+          for (let col = 0; col < 13; col++) {
+            const hx = 18 + col * 28 + (r % 2) * 14;
+            const hy = 16 + r * 22;
+            g.beginPath();
+            g.arc(hx - 2.2, hy, 2.2, 0, Math.PI * 2);
+            g.arc(hx + 2.2, hy, 2.2, 0, Math.PI * 2);
+            g.moveTo(hx - 4.2, hy + 0.8);
+            g.lineTo(hx, hy + 5.9);
+            g.lineTo(hx + 4.2, hy + 0.8);
+            g.fill();
+          }
+        }
+        g.restore();
+      }
+
       function buildTextureCaches() {
         const ew = 340, eh = 228;
         envBodyCanvas = document.createElement('canvas');
@@ -642,33 +664,172 @@
         envBodyCanvas.height = eh;
         drawWovenRect(envBodyCanvas.getContext('2d'), 0, 0, ew, eh, 1027, 0.95);
 
-        envFlapCanvas = document.createElement('canvas');
-        envFlapCanvas.width = ew;
-        envFlapCanvas.height = eh * 0.62;
-        const fg = envFlapCanvas.getContext('2d');
-        fg.save();
-        fg.beginPath();
-        fg.moveTo(12, 8);
-        fg.lineTo(ew - 12, 8);
-        fg.lineTo(ew / 2, envFlapCanvas.height - 8);
-        fg.closePath();
-        fg.clip();
-        drawWovenRect(fg, 0, 0, ew, envFlapCanvas.height, 2027, 1.0);
-        fg.fillStyle = 'rgba(255, 195, 220, 0.26)';
-        for (let r = 0; r < 5; r++) {
-          for (let col = 0; col < 11; col++) {
-            const hx = 28 + col * 29 + (r % 2) * 14;
-            const hy = 22 + r * 22;
-            fg.beginPath();
-            fg.arc(hx - 2.3, hy, 2.3, 0, Math.PI * 2);
-            fg.arc(hx + 2.3, hy, 2.3, 0, Math.PI * 2);
-            fg.moveTo(hx - 4.4, hy + 1);
-            fg.lineTo(hx, hy + 6.2);
-            fg.lineTo(hx + 4.4, hy + 1);
-            fg.fill();
-          }
-        }
-        fg.restore();
+        // Rich dark interior pocket lining with delicate hearts
+        envInnerCanvas = document.createElement('canvas');
+        envInnerCanvas.width = ew;
+        envInnerCanvas.height = eh;
+        const ig = envInnerCanvas.getContext('2d');
+        const igrad = ig.createLinearGradient(0, 0, 0, eh);
+        igrad.addColorStop(0, '#3a0418');
+        igrad.addColorStop(0.55, '#590826');
+        igrad.addColorStop(1, '#26020f');
+        ig.fillStyle = igrad;
+        ig.fillRect(8, 8, ew - 16, eh - 16);
+        drawHeartPattern(ig, ew, eh, 0.16);
+        // Inner cavity depth shadow
+        const topShad = ig.createLinearGradient(0, 8, 0, 72);
+        topShad.addColorStop(0, 'rgba(10, 0, 4, 0.65)');
+        topShad.addColorStop(1, 'rgba(10, 0, 4, 0)');
+        ig.fillStyle = topShad;
+        ig.fillRect(8, 8, ew - 16, 64);
+
+        // Front folded pocket flaps (left, right, bottom overlapping triangles with crease shadows)
+        envFrontCanvas = document.createElement('canvas');
+        envFrontCanvas.width = ew;
+        envFrontCanvas.height = eh;
+        const frg = envFrontCanvas.getContext('2d');
+
+        // Left fold
+        frg.save();
+        frg.beginPath();
+        frg.moveTo(8, 8);
+        frg.lineTo(ew * 0.56, eh * 0.54);
+        frg.lineTo(8, eh - 8);
+        frg.closePath();
+        frg.clip();
+        drawWovenRect(frg, 0, 0, ew, eh, 1127, 0.9);
+        const lShade = frg.createLinearGradient(8, eh * 0.5, ew * 0.56, eh * 0.5);
+        lShade.addColorStop(0, 'rgba(40, 0, 16, 0.25)');
+        lShade.addColorStop(1, 'rgba(0, 0, 0, 0.08)');
+        frg.fillStyle = lShade;
+        frg.fillRect(0, 0, ew, eh);
+        frg.restore();
+
+        // Right fold
+        frg.save();
+        frg.beginPath();
+        frg.moveTo(ew - 8, 8);
+        frg.lineTo(ew * 0.44, eh * 0.54);
+        frg.lineTo(ew - 8, eh - 8);
+        frg.closePath();
+        frg.clip();
+        drawWovenRect(frg, 0, 0, ew, eh, 1227, 0.9);
+        const rShade = frg.createLinearGradient(ew - 8, eh * 0.5, ew * 0.44, eh * 0.5);
+        rShade.addColorStop(0, 'rgba(40, 0, 16, 0.28)');
+        rShade.addColorStop(1, 'rgba(0, 0, 0, 0.06)');
+        frg.fillStyle = rShade;
+        frg.fillRect(0, 0, ew, eh);
+        frg.restore();
+
+        // Bottom fold shadow cast onto side folds
+        frg.save();
+        frg.beginPath();
+        frg.moveTo(8, eh - 8);
+        frg.lineTo(ew * 0.5, eh * 0.45);
+        frg.lineTo(ew - 8, eh - 8);
+        frg.closePath();
+        frg.shadowColor = 'rgba(0, 0, 0, 0.55)';
+        frg.shadowBlur = 16;
+        frg.shadowOffsetY = -5;
+        frg.fillStyle = 'rgba(120, 6, 48, 0.4)';
+        frg.fill();
+        frg.restore();
+
+        // Bottom triangular fold
+        frg.save();
+        frg.beginPath();
+        frg.moveTo(8, eh - 8);
+        frg.lineTo(ew * 0.5, eh * 0.46);
+        frg.lineTo(ew - 8, eh - 8);
+        frg.closePath();
+        frg.clip();
+        drawWovenRect(frg, 0, 0, ew, eh, 1327, 1.0);
+        const bGrad = frg.createLinearGradient(0, eh * 0.46, 0, eh - 8);
+        bGrad.addColorStop(0, 'rgba(255, 160, 200, 0.14)');
+        bGrad.addColorStop(0.18, 'rgba(255, 40, 118, 0.04)');
+        bGrad.addColorStop(1, 'rgba(30, 0, 12, 0.34)');
+        frg.fillStyle = bGrad;
+        frg.fillRect(0, 0, ew, eh);
+        frg.restore();
+
+        // Delicate glowing fold crease highlights
+        frg.save();
+        frg.strokeStyle = 'rgba(255, 185, 212, 0.32)';
+        frg.lineWidth = 1.1;
+        frg.beginPath();
+        frg.moveTo(10, eh - 9);
+        frg.lineTo(ew * 0.5, eh * 0.46);
+        frg.lineTo(ew - 10, eh - 9);
+        frg.stroke();
+        frg.strokeStyle = 'rgba(255, 160, 200, 0.22)';
+        frg.beginPath();
+        frg.moveTo(10, 9);
+        frg.lineTo(ew * 0.46, eh * 0.49);
+        frg.moveTo(ew - 10, 9);
+        frg.lineTo(ew * 0.54, eh * 0.49);
+        frg.stroke();
+        frg.restore();
+
+        // Outer top flap (seen when closed, angle < 90°)
+        const fh = eh * 0.62;
+        envFlapOuterCanvas = document.createElement('canvas');
+        envFlapOuterCanvas.width = ew;
+        envFlapOuterCanvas.height = fh;
+        const fog = envFlapOuterCanvas.getContext('2d');
+        fog.save();
+        fog.beginPath();
+        fog.moveTo(10, 6);
+        fog.lineTo(ew - 10, 6);
+        fog.quadraticCurveTo(ew * 0.52, fh - 4, ew * 0.5, fh - 6);
+        fog.quadraticCurveTo(ew * 0.48, fh - 4, 10, 6);
+        fog.closePath();
+        fog.clip();
+        drawWovenRect(fog, 0, 0, ew, fh, 2027, 1.05);
+        const fSheen = fog.createLinearGradient(0, 0, 0, fh);
+        fSheen.addColorStop(0, 'rgba(255, 200, 222, 0.16)');
+        fSheen.addColorStop(0.6, 'rgba(180, 12, 72, 0.04)');
+        fSheen.addColorStop(1, 'rgba(40, 0, 16, 0.28)');
+        fog.fillStyle = fSheen;
+        fog.fillRect(0, 0, ew, fh);
+        fog.restore();
+        // Crisp glowing rim on flap edge
+        fog.save();
+        fog.strokeStyle = 'rgba(255, 195, 220, 0.48)';
+        fog.lineWidth = 1.25;
+        fog.beginPath();
+        fog.moveTo(10, 6);
+        fog.lineTo(ew * 0.5, fh - 6);
+        fog.lineTo(ew - 10, 6);
+        fog.stroke();
+        fog.restore();
+
+        // Inner top flap lining (seen when opened past 90°)
+        envFlapInnerCanvas = document.createElement('canvas');
+        envFlapInnerCanvas.width = ew;
+        envFlapInnerCanvas.height = fh;
+        const fig = envFlapInnerCanvas.getContext('2d');
+        fig.save();
+        fig.beginPath();
+        fig.moveTo(10, 6);
+        fig.lineTo(ew - 10, 6);
+        fig.lineTo(ew * 0.5, fh - 6);
+        fig.closePath();
+        fig.clip();
+        const liGrad = fig.createLinearGradient(0, 0, 0, fh);
+        liGrad.addColorStop(0, '#4f0722');
+        liGrad.addColorStop(0.6, '#7a0d36');
+        liGrad.addColorStop(1, '#a01348');
+        fig.fillStyle = liGrad;
+        fig.fillRect(0, 0, ew, fh);
+        drawHeartPattern(fig, ew, fh, 0.34);
+        fig.restore();
+        fig.strokeStyle = 'rgba(255, 175, 206, 0.45)';
+        fig.lineWidth = 1.2;
+        fig.beginPath();
+        fig.moveTo(10, 6);
+        fig.lineTo(ew * 0.5, fh - 6);
+        fig.lineTo(ew - 10, 6);
+        fig.stroke();
 
         const cw = 360, ch = 468;
         cardFrameCanvas = document.createElement('canvas');
@@ -783,6 +944,29 @@
         }
       }
 
+      // Floating crimson rose petals when wax seal breaks open
+      let petals = [];
+      function spawnSealPetals(x, y, count = 20) {
+        const colors = ['#d4123f', '#ff2e63', '#a0092d', '#ff7aa0', '#ffcf70'];
+        for (let i = 0; i < count; i++) {
+          const a = -Math.PI * 0.92 + Math.random() * Math.PI * 0.84;
+          const spd = 1.4 + Math.random() * 3.1;
+          petals.push({
+            x: x + (Math.random() - 0.5) * 18,
+            y: y + (Math.random() - 0.5) * 14,
+            vx: Math.cos(a) * spd + (Math.random() - 0.5) * 1.2,
+            vy: Math.sin(a) * spd - 0.6,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 0.14,
+            size: 4 + Math.random() * 5.5,
+            life: 0,
+            maxLife: 1.5 + Math.random() * 1.2,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            sway: Math.random() * Math.PI * 2,
+          });
+        }
+      }
+
       const bgLanterns = [];
       for (let i = 0; i < 24; i++) {
         bgLanterns.push({
@@ -871,6 +1055,7 @@
         elapsed = 0;
         firedFlags = {};
         particles = [];
+        petals = [];
         countdownWrap.classList.remove('visible');
         timerBlock.classList.remove('hidden');
         bigDigit.classList.remove('show');
@@ -956,55 +1141,185 @@
         });
         if (elapsed > 9.9) greetingBanner.classList.remove('visible');
 
+        // Wax seal cracks & pops into petals right as flap begins to lift
+        once('seal_pop', elapsed > 7.12, () => {
+          spawnSealPetals(cx, cy + 12 * baseScale, 24);
+          spawnFirework(cx, cy + 4 * baseScale, GOLD_FW, 28, 2.2);
+        });
+
+        // REALISTIC 3D LAYERED ENVELOPE OPENING (0.7s -> 10.6s)
         if (elapsed > 0.7 && elapsed < 10.6) {
           const fadeIn = clamp01((elapsed - 0.7) / 1.1);
-          const dropT = clamp01((elapsed - 8.7) / 1.7);
+          const dropT = clamp01((elapsed - 8.85) / 1.65);
           const envAlpha = fadeIn * (1 - easeInOutCubic(dropT));
-          const envY = cy + 12 * baseScale + easeInOutCubic(dropT) * 150 * baseScale;
           const ew = 340 * baseScale;
           const eh = 228 * baseScale;
+          const fh = eh * 0.62;
+
+          // Subtle anticipation dip right before opening + smooth float
+          const dipT = clamp01((elapsed - 6.85) / 0.35) * (1 - clamp01((elapsed - 7.2) / 0.35));
+          const idleBob = Math.sin(elapsed * 1.45) * 3.5 * baseScale * (1 - clamp01((elapsed - 7.0) / 0.5));
+          const envY = cy + 12 * baseScale + idleBob + dipT * 6 * baseScale + easeInOutCubic(dropT) * 165 * baseScale;
+          const envScale = 1 - dipT * 0.025 + easeInOutCubic(dropT) * 0.06;
+
+          // Flap rotation angle: 0° (closed) -> 180° (open) with realistic paper overshoot
+          const rawOpen = clamp01((elapsed - 7.22) / 1.15);
+          const backOut = (t) => {
+            const c1 = 1.45;
+            const c3 = c1 + 1;
+            return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+          };
+          const flapProgress = rawOpen === 0 ? 0 : backOut(rawOpen);
+          const flapAngle = Math.min(Math.PI * 1.04, flapProgress * Math.PI);
+          const flapCos = Math.cos(flapAngle);
+          const isOpenPastHalf = flapCos < 0;
+
+          // Envelope pocket top edge Y
+          const topEdgeY = envY - eh / 2;
 
           ctx.save();
-          ctx.globalAlpha = envAlpha * 0.6;
-          const eg = ctx.createRadialGradient(cx, envY, 20, cx, envY, ew * 0.72);
-          eg.addColorStop(0, 'rgba(255, 34, 114, 0.36)');
+          ctx.translate(cx, envY);
+          ctx.scale(envScale, envScale);
+          ctx.translate(-cx, -envY);
+
+          // Soft ambient pink glow behind envelope
+          ctx.save();
+          ctx.globalAlpha = envAlpha * 0.62;
+          const eg = ctx.createRadialGradient(cx, envY, 20, cx, envY, ew * 0.78);
+          eg.addColorStop(0, 'rgba(255, 34, 114, 0.38)');
           eg.addColorStop(1, 'rgba(255, 34, 114, 0)');
           ctx.fillStyle = eg;
           ctx.beginPath();
-          ctx.arc(cx, envY, ew * 0.72, 0, Math.PI * 2);
+          ctx.arc(cx, envY, ew * 0.78, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
 
+          // LAYER 1: Back dark interior pocket cavity
           ctx.save();
           ctx.globalAlpha = envAlpha;
-          ctx.drawImage(envBodyCanvas, cx - ew / 2, envY - eh / 2, ew, eh);
+          ctx.drawImage(envInnerCanvas, cx - ew / 2, topEdgeY, ew, eh);
           ctx.restore();
 
-          const riseT = clamp01((elapsed - 7.9) / 1.8);
-          if (riseT > 0) {
-            const cw = 285 * baseScale;
-            const ch = 190 * baseScale;
-            const cardY = envY - eh * 0.12 - easeOutCubic(riseT) * 135 * baseScale;
+          // Golden-pink volumetric light spill beaming upward out of the pocket!
+          const spillAlpha = envAlpha * clamp01((rawOpen - 0.12) / 0.55) * (1 - easeInOutCubic(dropT) * 0.8);
+          if (spillAlpha > 0.01) {
             ctx.save();
-            ctx.globalAlpha = envAlpha * 0.95;
-            ctx.fillStyle = 'rgba(255, 224, 236, 0.94)';
-            ctx.shadowColor = 'rgba(255, 65, 132, 0.7)';
-            ctx.shadowBlur = 22;
+            ctx.globalAlpha = spillAlpha * 0.72;
+            const beamGrad = ctx.createLinearGradient(cx, topEdgeY + 26, cx, topEdgeY - 190 * baseScale);
+            beamGrad.addColorStop(0, 'rgba(255, 224, 165, 0.65)');
+            beamGrad.addColorStop(0.35, 'rgba(255, 110, 168, 0.36)');
+            beamGrad.addColorStop(1, 'rgba(255, 45, 118, 0)');
+            ctx.fillStyle = beamGrad;
             ctx.beginPath();
-            ctx.roundRect(cx - cw / 2, cardY - ch / 2, cw, ch, 8);
+            ctx.moveTo(cx - ew * 0.44, topEdgeY + 18);
+            ctx.lineTo(cx - ew * 0.62, topEdgeY - 185 * baseScale);
+            ctx.lineTo(cx + ew * 0.62, topEdgeY - 185 * baseScale);
+            ctx.lineTo(cx + ew * 0.44, topEdgeY + 18);
+            ctx.closePath();
             ctx.fill();
             ctx.restore();
           }
 
-          const openT = clamp01((elapsed - 7.25) / 1.0);
-          const flapFlip = Math.cos(easeInOutCubic(openT) * Math.PI);
+          // LAYER 2: Opened top flap (renders BEHIND the rising letter once past 90°)
+          if (isOpenPastHalf) {
+            const innerH = Math.abs(flapCos);
+            ctx.save();
+            ctx.globalAlpha = envAlpha;
+            ctx.translate(cx, topEdgeY + 6);
+            ctx.scale(1, -innerH);
+            ctx.drawImage(envFlapInnerCanvas, -ew / 2, -6, ew, fh);
+            ctx.restore();
+          }
+
+          // LAYER 3: Rising Letter Card (slides cleanly UP OUT OF the pocket, clipped inside pocket bottom)
+          const riseT = clamp01((elapsed - 7.82) / 1.75);
+          if (riseT > 0) {
+            const rEased = easeOutCubic(riseT);
+            const lcW = 282 * baseScale;
+            const lcH = 212 * baseScale;
+            const lcX = cx - lcW / 2;
+            const lcY = topEdgeY + 26 * baseScale - rEased * 168 * baseScale;
+
+            // Clip so the bottom of the card stays realistically tucked INSIDE the envelope pocket
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(cx - ew * 0.52, topEdgeY - 340 * baseScale, ew * 1.04, 340 * baseScale + eh * 0.92);
+            ctx.clip();
+
+            ctx.globalAlpha = envAlpha * Math.min(1, riseT * 3);
+            ctx.save();
+            ctx.shadowColor = 'rgba(255, 72, 140, 0.65)';
+            ctx.shadowBlur = 24;
+            // Cream-rose card base
+            const lcGrad = ctx.createLinearGradient(lcX, lcY, lcX, lcY + lcH);
+            lcGrad.addColorStop(0, '#fff2f7');
+            lcGrad.addColorStop(0.55, '#ffd7e6');
+            lcGrad.addColorStop(1, '#ff9ec2');
+            ctx.fillStyle = lcGrad;
+            ctx.beginPath();
+            ctx.roundRect(lcX, lcY, lcW, lcH, 8);
+            ctx.fill();
+            ctx.restore();
+
+            // Delicate inner magenta border on emerging letter
+            ctx.strokeStyle = 'rgba(210, 22, 92, 0.35)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.roundRect(lcX + 8, lcY + 8, lcW - 16, lcH - 16, 5);
+            ctx.stroke();
+
+            // Sneak-peek of harshuuu's duotone portrait rising out of the envelope!
+            if (portraitCanvas) {
+              const pSize = lcW * 0.44;
+              ctx.save();
+              ctx.globalAlpha = envAlpha * 0.92 * Math.min(1, riseT * 2.2);
+              ctx.drawImage(portraitCanvas, cx - pSize / 2, lcY + 18 * baseScale, pSize, pSize);
+              ctx.restore();
+            }
+
+            // Tiny peeking salutation line
+            ctx.save();
+            ctx.globalAlpha = envAlpha * 0.85 * Math.min(1, riseT * 2);
+            ctx.font = `${Math.round(24 * baseScale)}px "Great Vibes", cursive`;
+            ctx.fillStyle = '#9c0c42';
+            ctx.textAlign = 'center';
+            ctx.fillText('Dear harshuuu,', cx, lcY + lcH * 0.72);
+            ctx.restore();
+
+            ctx.restore();
+          }
+
+          // LAYER 4: Front pocket flaps (left, right, bottom folds covering the lower card)
           ctx.save();
           ctx.globalAlpha = envAlpha;
-          ctx.translate(cx, envY - eh / 2 + 4);
-          ctx.scale(1, flapFlip);
-          ctx.drawImage(envFlapCanvas, -ew / 2, -4, ew, eh * 0.62);
+          ctx.drawImage(envFrontCanvas, cx - ew / 2, topEdgeY, ew, eh);
           ctx.restore();
 
+          // Dynamic cast shadow of the closed flap onto the front pocket (shrinks as flap lifts!)
+          if (!isOpenPastHalf) {
+            const shadAlpha = envAlpha * 0.42 * Math.max(0, flapCos);
+            ctx.save();
+            ctx.globalAlpha = shadAlpha;
+            ctx.fillStyle = '#180109';
+            ctx.beginPath();
+            ctx.moveTo(cx - ew / 2 + 12, topEdgeY + 8);
+            ctx.lineTo(cx + ew / 2 - 12, topEdgeY + 8);
+            ctx.lineTo(cx, topEdgeY + fh * Math.max(0.05, flapCos) + 12 * baseScale);
+            ctx.closePath();
+            ctx.filter = 'blur(8px)';
+            ctx.fill();
+            ctx.restore();
+
+            // Closed outer top flap (renders IN FRONT while angle < 90°)
+            ctx.save();
+            ctx.globalAlpha = envAlpha;
+            ctx.translate(cx, topEdgeY + 6);
+            ctx.scale(1, Math.max(0.02, flapCos));
+            ctx.drawImage(envFlapOuterCanvas, -ew / 2, -6, ew, fh);
+            ctx.restore();
+          }
+
+          // Cursive "for harshuuu" on the lower front pocket
           ctx.save();
           ctx.globalAlpha = envAlpha * 0.96;
           ctx.font = `${Math.round(42 * baseScale)}px "Great Vibes", cursive`;
@@ -1013,17 +1328,22 @@
           ctx.textBaseline = 'middle';
           ctx.shadowColor = 'rgba(255, 65, 135, 0.85)';
           ctx.shadowBlur = 16;
-          ctx.fillText('for harshuuu', cx, envY + eh * 0.21);
+          ctx.fillText('for harshuuu', cx, envY + eh * 0.25);
           ctx.restore();
 
-          const sealAlpha = envAlpha * (1 - clamp01((elapsed - 7.15) / 0.35));
+          // Red rose wax seal (gentle heartbeat pulse during 3-2-1 countdown, pops at 7.12s)
+          const sealAlpha = envAlpha * (1 - clamp01((elapsed - 7.12) / 0.14));
           if (sealAlpha > 0.02) {
-            const rs = 68 * baseScale;
+            const pulse = elapsed > 4.0 && elapsed < 7.12 ? 1 + 0.065 * Math.pow(Math.max(0, Math.sin(elapsed * 6.0)), 4) : 1;
+            const rs = 68 * baseScale * pulse;
+            const sealY = topEdgeY + fh * Math.max(0.15, flapCos) - 4 * baseScale;
             ctx.save();
             ctx.globalAlpha = sealAlpha;
-            ctx.drawImage(roseCanvas, cx - rs / 2, envY - rs * 0.36, rs, rs);
+            ctx.drawImage(roseCanvas, cx - rs / 2, sealY - rs * 0.45, rs, rs);
             ctx.restore();
           }
+
+          ctx.restore();
         }
 
         if (elapsed >= 9.5 && elapsed < 19.0) {
@@ -1131,6 +1451,30 @@
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.size * (0.45 + 0.55 * a), 0, Math.PI * 2);
           ctx.fill();
+        }
+        // Update & draw floating crimson rose petals
+        for (let i = petals.length - 1; i >= 0; i--) {
+          const pt = petals[i];
+          pt.life += dt;
+          if (pt.life >= pt.maxLife) {
+            petals.splice(i, 1);
+            continue;
+          }
+          pt.vy += 0.048;
+          pt.vx *= 0.988;
+          pt.x += pt.vx + Math.sin(elapsed * 4.5 + pt.sway) * 0.45;
+          pt.y += pt.vy;
+          pt.rot += pt.vrot;
+          const a = 1 - pt.life / pt.maxLife;
+          ctx.save();
+          ctx.globalAlpha = a * 0.95;
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.rot);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, pt.size, pt.size * 0.58, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
         ctx.globalAlpha = 1;
 
