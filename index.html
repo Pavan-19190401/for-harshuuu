@@ -193,20 +193,27 @@
       font-family: 'Great Vibes', cursive;
       color: #fff7fb;
       text-shadow:
-        0 0 14px rgba(255, 62, 134, 0.85),
-        0 0 28px rgba(255, 30, 107, 0.42),
+        0 0 14px rgba(255, 62, 134, 0.88),
+        0 0 28px rgba(255, 30, 107, 0.46),
         0 2px 12px rgba(0, 0, 0, 0.68);
       opacity: 0;
-      transform: translateY(12px);
-      filter: blur(4px);
-      transition: opacity 1.15s ease, transform 1.15s cubic-bezier(0.16, 1, 0.3, 1), filter 1.1s ease;
-      line-height: 1.38;
+      clip-path: inset(0 100% 0 0);
+      transform: translateY(8px);
+      transition:
+        opacity 0.45s ease,
+        clip-path 1.65s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+      line-height: 1.4;
+      will-change: clip-path, opacity, transform;
     }
     .letter-line.show {
       opacity: 1;
+      clip-path: inset(0 0% 0 0);
       transform: translateY(0);
-      filter: blur(0);
     }
+    .letter-salutation.show { transition-duration: 0.45s, 1.3s, 1.0s; }
+    .letter-body.show { transition-duration: 0.55s, 2.9s, 1.2s; }
+    .letter-sign.show { transition-duration: 0.45s, 1.5s, 1.0s; }
     .letter-salutation {
       font-size: clamp(1.7rem, 4.8vw, 2.15rem);
       margin-bottom: 6px;
@@ -987,9 +994,52 @@
       let rings = [];
       let petals = [];
       let morphStream = [];
+      let arriveParticles = [];
 
       const PINK_FW = ['#ff2e7a', '#ff7fb0', '#ffc0da', '#fff3f8', '#e0115f'];
       const GOLD_FW = ['#ffcf70', '#ffe9a8', '#ff924f', '#ff4788', '#fff8e6'];
+
+      // Particle-assembly arrival: pink/magenta spark threads stream inward to weave the envelope out of light
+      function spawnEnvelopeArrival(cx, cy, baseScale) {
+        const ew = 336 * baseScale;
+        const eh = 220 * baseScale;
+        const pal = ['#ff2e7a', '#ff7cb0', '#ffc0da', '#fff0f6', '#d81159'];
+        for (let i = 0; i < 210; i++) {
+          // Target point on envelope perimeter + interior diagonals (V-flap & bottom folds)
+          let tx, ty;
+          const pick = Math.random();
+          if (pick < 0.55) {
+            const side = Math.floor(Math.random() * 4);
+            const u = Math.random() - 0.5;
+            if (side === 0) { tx = cx + u * ew; ty = cy - eh * 0.5; }
+            else if (side === 1) { tx = cx + u * ew; ty = cy + eh * 0.5; }
+            else if (side === 2) { tx = cx - ew * 0.5; ty = cy + u * eh; }
+            else { tx = cx + ew * 0.5; ty = cy + u * eh; }
+          } else {
+            const u = Math.random();
+            if (Math.random() > 0.5) {
+              tx = cx - ew * 0.5 + u * ew * 0.5;
+              ty = cy - eh * 0.5 + u * eh * 0.56;
+            } else {
+              tx = cx + ew * 0.5 - u * ew * 0.5;
+              ty = cy - eh * 0.5 + u * eh * 0.56;
+            }
+          }
+          // Start scattered outward in the sky where intro fireworks burst
+          const ang = Math.random() * Math.PI * 2;
+          const dist = (170 + Math.random() * 210) * baseScale;
+          arriveParticles.push({
+            sx: cx + Math.cos(ang) * dist,
+            sy: cy + Math.sin(ang) * dist - 40 * baseScale,
+            tx, ty,
+            delay: Math.random() * 0.55,
+            dur: 0.95 + Math.random() * 0.55,
+            life: 0,
+            size: 1.1 + Math.random() * 2.1,
+            color: pal[Math.floor(Math.random() * pal.length)],
+          });
+        }
+      }
 
       function launchRocket(tx, ty, palette, count = 88, power = 4.2) {
         rockets.push({
@@ -1178,6 +1228,7 @@
         rings = [];
         petals = [];
         morphStream = [];
+        arriveParticles = [];
         countdownWrap.classList.remove('visible');
         timerBlock.classList.remove('hidden');
         bigDigit.classList.remove('show');
@@ -1225,6 +1276,7 @@
         once('rkt1', elapsed > 0.05, () => launchRocket(cx - 108 * baseScale, cy - 118 * baseScale, PINK_FW, 80, 3.8));
         once('rkt2', elapsed > 0.42, () => launchRocket(cx + 112 * baseScale, cy - 92 * baseScale, PINK_FW, 80, 4.0));
         once('rkt3', elapsed > 0.85, () => launchRocket(cx, cy - 148 * baseScale, GOLD_FW, 68, 3.4));
+        once('env_arrive', elapsed > 0.72, () => spawnEnvelopeArrival(cx, cy + 14 * baseScale, baseScale));
 
         /* ===== ACT 2: Countdown (2.6s -> 7.4s) ===== */
         if (elapsed >= 2.6 && elapsed < 7.4) {
@@ -1345,55 +1397,40 @@
             ctx.restore();
           }
 
-          // Layer 3: Letter card sliding cleanly out from inside the pocket
-          const riseT = clamp01((elapsed - 8.0) / 1.8);
+          // Layer 3: THE ACTUAL woven deep-magenta portrait card sliding out from inside the pocket (NO white flash!)
+          const riseT = clamp01((elapsed - 7.95) / 1.85);
           if (riseT > 0) {
             const rEased = easeOutCubic(riseT);
-            const lcW = 286 * baseScale;
-            const lcH = 224 * baseScale;
+            const lcW = 294 * baseScale;
+            const lcH = lcW * (516 / 408);
             const lcX = cx - lcW / 2;
-            const lcY = topEdgeY + pad + 18 * baseScale - rEased * 178 * baseScale;
+            const lcY = topEdgeY + pad + 26 * baseScale - rEased * 225 * baseScale;
 
             ctx.save();
             ctx.beginPath();
-            ctx.rect(cx - ew * 0.54, topEdgeY - 360 * baseScale, ew * 1.08, 360 * baseScale + eh * 0.88);
+            ctx.rect(cx - ew * 0.56, topEdgeY - 400 * baseScale, ew * 1.12, 400 * baseScale + eh * 0.88);
             ctx.clip();
 
-            ctx.globalAlpha = envAlpha * Math.min(1, riseT * 3);
+            ctx.globalAlpha = envAlpha * Math.min(1, riseT * 2.4);
+            // Soft magenta aura behind rising woven card
             ctx.save();
-            ctx.shadowColor = 'rgba(255, 72, 140, 0.72)';
-            ctx.shadowBlur = 26;
-            const lcGrad = ctx.createLinearGradient(lcX, lcY, lcX, lcY + lcH);
-            lcGrad.addColorStop(0, '#fff2f7');
-            lcGrad.addColorStop(0.55, '#ffd7e6');
-            lcGrad.addColorStop(1, '#ff99bf');
-            ctx.fillStyle = lcGrad;
+            const rGlow = ctx.createRadialGradient(cx, lcY + lcH * 0.35, 16, cx, lcY + lcH * 0.35, lcW * 0.72);
+            rGlow.addColorStop(0, 'rgba(255, 42, 122, 0.42)');
+            rGlow.addColorStop(1, 'rgba(255, 42, 122, 0)');
+            ctx.fillStyle = rGlow;
             ctx.beginPath();
-            ctx.roundRect(lcX, lcY, lcW, lcH, 8);
+            ctx.arc(cx, lcY + lcH * 0.35, lcW * 0.72, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
 
-            ctx.strokeStyle = 'rgba(210, 22, 92, 0.36)';
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            ctx.roundRect(lcX + 8, lcY + 8, lcW - 16, lcH - 16, 5);
-            ctx.stroke();
+            // Draw the exact woven silk card frame
+            ctx.drawImage(cardFrameCanvas, lcX, lcY, lcW, lcH);
 
+            // Draw harshuuu's vivid pink duotone portrait inside the rising card
             if (portraitCanvas) {
-              const pSize = lcW * 0.45;
-              ctx.save();
-              ctx.globalAlpha = envAlpha * 0.94 * Math.min(1, riseT * 2.2);
-              ctx.drawImage(portraitCanvas, cx - pSize / 2, lcY + 18 * baseScale, pSize, pSize);
-              ctx.restore();
+              const pSize = lcW * 0.67;
+              ctx.drawImage(portraitCanvas, cx - pSize / 2, lcY + lcH * 0.105, pSize, pSize);
             }
-
-            ctx.save();
-            ctx.globalAlpha = envAlpha * 0.88 * Math.min(1, riseT * 2);
-            ctx.font = `${Math.round(25 * baseScale)}px "Great Vibes", cursive`;
-            ctx.fillStyle = '#9c0c42';
-            ctx.textAlign = 'center';
-            ctx.fillText('Dear harshuuu,', cx, lcY + lcH * 0.74);
-            ctx.restore();
 
             ctx.restore();
           }
@@ -1454,69 +1491,161 @@
           ctx.restore();
         }
 
-        /* ===== ACT 4: Portrait & Handwritten Letter Card (9.8s -> 20.4s) ===== */
-        if (elapsed >= 9.8 && elapsed < 20.5) {
-          const cardIn = easeOutCubic(clamp01((elapsed - 9.8) / 1.35));
-          const cardOut = easeInOutCubic(clamp01((elapsed - 18.8) / 1.55));
-          const cardAlpha = cardIn * (1 - cardOut);
-          const cw = Math.min(W * 0.92, 408 * baseScale);
-          const ch = cw * (516 / 408);
-          const cardY = cy + (1 - cardIn) * 48 - cardOut * 62;
+        /* ===== ACT 4 & 5: Portrait Card -> Seamless Morph into Glowing Hot Air Balloon / Sky Lantern (9.6s+) ===== */
+        if (elapsed >= 9.6) {
+          const cardIn = easeOutCubic(clamp01((elapsed - 9.6) / 1.3));
+          // Morph progress: 0 = full woven portrait card, 1 = glowing floating hot air balloon / sky lantern
+          const morphT = easeInOutCubic(clamp01((elapsed - 18.6) / 2.25));
 
+          const startW = Math.min(W * 0.92, 408 * baseScale);
+          const startH = startW * (516 / 408);
+          const endW = Math.min(W * 0.48, 186 * baseScale);
+          const endH = endW * 1.32;
+
+          const curW = startW + (endW - startW) * morphT;
+          const curH = startH + (endH - startH) * morphT;
+          const floatOffset = Math.sin(elapsed * 0.92) * 10 * baseScale * morphT;
+          const curY = cy + (1 - cardIn) * 42 + floatOffset;
+
+          // Keep the letter text visible on the card, then dissolve cleanly as morph begins
+          if (elapsed > 10.4 && elapsed < 18.7) {
+            const textTop = curY + curH * 0.088;
+            letterTextLayer.style.top = `${textTop}px`;
+            letterTextLayer.classList.add('visible');
+          } else {
+            letterTextLayer.classList.remove('visible');
+          }
+          if (elapsed > 10.8) line1.classList.add('show');
+          if (elapsed > 12.1) line2.classList.add('show');
+          if (elapsed > 14.9) line3.classList.add('show');
+
+          // Ambient aura that smoothly warms from hot-pink to golden-amber during morph
           ctx.save();
-          ctx.globalAlpha = cardAlpha;
-          const sc = 0.94 + cardIn * 0.06 - cardOut * 0.15;
-          ctx.translate(cx, cardY);
-          ctx.scale(sc, sc);
+          ctx.globalAlpha = cardIn;
+          ctx.translate(cx, curY);
 
-          // Lush ambient pink glow behind silk woven card
-          const cg = ctx.createRadialGradient(0, -ch * 0.08, cw * 0.16, 0, 0, cw * 0.86);
-          cg.addColorStop(0, 'rgba(255, 38, 118, 0.44)');
-          cg.addColorStop(0.55, 'rgba(200, 14, 80, 0.18)');
+          const flicker = 0.92 + 0.08 * Math.sin(elapsed * 7.2) * Math.cos(elapsed * 11.4);
+          const cg = ctx.createRadialGradient(0, curH * 0.08 * morphT, curW * 0.14, 0, 0, Math.max(curW, curH) * (0.88 + 0.45 * morphT));
+          if (morphT > 0.05) {
+            cg.addColorStop(0, `rgba(255, 198, 108, ${0.56 * morphT * flicker})`);
+          }
+          cg.addColorStop(0.45, `rgba(255, 42, 118, ${0.38 - 0.06 * morphT})`);
           cg.addColorStop(1, 'rgba(255, 38, 118, 0)');
           ctx.fillStyle = cg;
           ctx.beginPath();
-          ctx.arc(0, 0, cw * 0.86, 0, Math.PI * 2);
+          ctx.arc(0, 0, Math.max(curW, curH) * 1.25, 0, Math.PI * 2);
           ctx.fill();
 
-          // Signature woven silk card with wispy outer fibers
-          ctx.drawImage(cardFrameCanvas, -cw / 2, -ch / 2, cw, ch);
+          // Continuous shape clip morph: rectangular card -> plump rounded hot air balloon / sky lantern
+          const hw = curW * 0.5;
+          const hh = curH * 0.5;
+          const topBulge = hh * (1 + 0.14 * morphT);
+          const topHalfW = hw * (1 - 0.34 * morphT);
+          const midBulgeW = hw * (1 + 0.16 * morphT);
+          const botHalfW = hw * (1 - 0.28 * morphT);
+          const botDip = hh * (0.86 + 0.14 * (1 - morphT));
 
-          // Vivid pink/magenta duotone portrait centered in upper half (matches screenshot!)
-          const ps = cw * 0.67;
-          const py = -ch * 0.395;
-          ctx.drawImage(portraitCanvas, -ps / 2, py, ps, ps);
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(-topHalfW, -hh);
+          ctx.quadraticCurveTo(0, -topBulge, topHalfW, -hh);
+          ctx.quadraticCurveTo(midBulgeW, -hh * 0.18, botHalfW, botDip);
+          ctx.quadraticCurveTo(0, hh * (1.0 - 0.04 * morphT), -botHalfW, botDip);
+          ctx.quadraticCurveTo(-midBulgeW, -hh * 0.18, -topHalfW, -hh);
+          ctx.closePath();
+          ctx.clip();
 
-          // Subtle shimmering animated sparks orbiting the frame border
-          for (let i = 0; i < 18; i++) {
-            const ang = elapsed * 0.55 + (i / 18) * Math.PI * 2;
-            const ox = Math.cos(ang) * (cw * 0.44 + Math.sin(elapsed * 2 + i) * 6);
-            const oy = Math.sin(ang) * (ch * 0.44 + Math.cos(elapsed * 1.7 + i) * 6);
-            const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(elapsed * 3.4 + i * 2.1));
-            ctx.fillStyle = `rgba(255, 200, 224, ${tw * 0.65})`;
+          // Draw woven silk card frame fading into the glowing magenta-to-amber balloon body
+          if (morphT < 0.98) {
+            ctx.globalAlpha = cardIn * (1 - morphT * 0.72);
+            ctx.drawImage(cardFrameCanvas, -hw, -hh, curW, curH);
+          }
+
+          if (morphT > 0.02) {
+            const bGrad = ctx.createLinearGradient(0, -hh, 0, hh);
+            bGrad.addColorStop(0, '#b50c4f');
+            bGrad.addColorStop(0.36, '#ff2a78');
+            bGrad.addColorStop(0.74, '#ff8e52');
+            bGrad.addColorStop(1, '#ffe494');
+            ctx.globalAlpha = cardIn * morphT;
+            ctx.fillStyle = bGrad;
+            ctx.fillRect(-midBulgeW - 8, -topBulge - 8, (midBulgeW + 8) * 2, topBulge + hh + 16);
+          }
+
+          // Continuous portrait transfer: harshuuu's duotone portrait stays visible & glides into the balloon center!
+          if (portraitCanvas) {
+            const ps = curW * (0.67 + 0.17 * morphT);
+            const py = -curH * (0.395 - 0.055 * morphT);
+            ctx.globalAlpha = cardIn * (1 - 0.06 * morphT);
+            ctx.drawImage(portraitCanvas, -ps / 2, py, ps, ps);
+          }
+
+          // Balloon bamboo ribs & warm golden flame ignite smoothly as morph completes
+          if (morphT > 0.15) {
+            ctx.globalAlpha = cardIn * morphT * 0.28;
+            ctx.strokeStyle = '#630528';
+            ctx.lineWidth = 1.1;
             ctx.beginPath();
-            ctx.arc(ox, oy, 1.0 + tw * 1.4, 0, Math.PI * 2);
+            ctx.moveTo(-curW * 0.16, -hh);
+            ctx.quadraticCurveTo(-curW * 0.28, 0, -curW * 0.18, hh);
+            ctx.moveTo(curW * 0.16, -hh);
+            ctx.quadraticCurveTo(curW * 0.28, 0, curW * 0.18, hh);
+            ctx.stroke();
+
+            const flame = ctx.createRadialGradient(0, hh * 0.78, 2, 0, hh * 0.66, curW * 0.44 * flicker);
+            flame.addColorStop(0, 'rgba(255, 254, 232, 0.96)');
+            flame.addColorStop(0.42, 'rgba(255, 200, 96, 0.72)');
+            flame.addColorStop(1, 'rgba(255, 110, 40, 0)');
+            ctx.globalAlpha = cardIn * morphT;
+            ctx.fillStyle = flame;
+            ctx.fillRect(-midBulgeW, -hh * 0.1, midBulgeW * 2, hh * 1.2);
+          }
+          ctx.restore();
+
+          // Rim highlight & tiny flickering glowing burner dot at base once morphed into balloon
+          if (morphT > 0.2) {
+            ctx.globalAlpha = cardIn * morphT * 0.42;
+            ctx.strokeStyle = 'rgba(255, 224, 236, 0.75)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(-topHalfW, -hh);
+            ctx.quadraticCurveTo(0, -topBulge, topHalfW, -hh);
+            ctx.quadraticCurveTo(midBulgeW, -hh * 0.18, botHalfW, botDip);
+            ctx.quadraticCurveTo(0, hh * (1.0 - 0.04 * morphT), -botHalfW, botDip);
+            ctx.quadraticCurveTo(-midBulgeW, -hh * 0.18, -topHalfW, -hh);
+            ctx.stroke();
+
+            ctx.globalAlpha = cardIn * morphT * 0.9 * flicker;
+            ctx.fillStyle = '#fff3be';
+            ctx.beginPath();
+            ctx.ellipse(0, botDip + 1, curW * 0.1, curH * 0.03, 0, 0, Math.PI * 2);
             ctx.fill();
           }
 
-          ctx.restore();
+          // Orbiting silk sparks around the card before it completes morphing
+          if (morphT < 0.85) {
+            const spAlpha = cardIn * (1 - morphT);
+            for (let i = 0; i < 18; i++) {
+              const ang = elapsed * 0.55 + (i / 18) * Math.PI * 2;
+              const ox = Math.cos(ang) * (curW * 0.44 + Math.sin(elapsed * 2 + i) * 6);
+              const oy = Math.sin(ang) * (curH * 0.44 + Math.cos(elapsed * 1.7 + i) * 6);
+              const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(elapsed * 3.4 + i * 2.1));
+              ctx.globalAlpha = spAlpha * tw * 0.7;
+              ctx.fillStyle = 'rgba(255, 200, 224, 1)';
+              ctx.beginPath();
+              ctx.arc(ox, oy, 1.0 + tw * 1.4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
 
-          // Position glowing handwritten letter text right below portrait
-          const textTop = cardY + ch * 0.088;
-          letterTextLayer.style.top = `${textTop}px`;
-          if (elapsed > 10.6 && elapsed < 18.8) letterTextLayer.classList.add('visible');
-          else letterTextLayer.classList.remove('visible');
-          if (elapsed > 11.0) line1.classList.add('show');
-          if (elapsed > 12.2) line2.classList.add('show');
-          if (elapsed > 14.5) line3.classList.add('show');
+          ctx.restore();
         } else {
           letterTextLayer.classList.remove('visible');
         }
 
-        /* ===== ACT 5: Card & Words Morph into Sky Lantern (18.7s+) ===== */
-        once('morph_stream', elapsed > 18.7, () => {
+        once('morph_stream', elapsed > 18.6, () => {
           spawnMorphStream(cx, cy, baseScale);
-          spawnShockRing(cx, cy, 175 * baseScale, '#ffcf70');
+          spawnShockRing(cx, cy, 185 * baseScale, '#ffcf70');
         });
 
         /* ===== ACT 6: Depth-Layered Sky Lantern Finale (19.6s+) ===== */
@@ -1544,16 +1673,6 @@
               3.2
             );
           }
-        }
-
-        // Central glowing portrait sky lantern
-        if (elapsed > 19.2) {
-          const lnIn = easeOutCubic(clamp01((elapsed - 19.2) / 2.2));
-          const floatOffset = Math.sin(elapsed * 0.92) * 10 * baseScale;
-          const lw = Math.min(W * 0.48, 186 * baseScale);
-          const lh = lw * 1.32;
-          const ly = cy + (1 - lnIn) * 68 + floatOffset;
-          drawSkyLantern(cx, ly, lw, lh, lnIn, true, elapsed);
         }
 
         if (elapsed > 21.0) {
@@ -1621,6 +1740,24 @@
           ctx.beginPath();
           ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
           ctx.stroke();
+        }
+
+        // Update & draw envelope arrival particle stream
+        for (let i = arriveParticles.length - 1; i >= 0; i--) {
+          const ap = arriveParticles[i];
+          ap.life += dt;
+          if (ap.life < ap.delay) continue;
+          const t = (ap.life - ap.delay) / ap.dur;
+          if (t >= 1) { arriveParticles.splice(i, 1); continue; }
+          const e = easeInOutCubic(t);
+          const x = ap.sx + (ap.tx - ap.sx) * e;
+          const y = ap.sy + (ap.ty - ap.sy) * e;
+          const a = Math.sin(t * Math.PI);
+          ctx.globalAlpha = a * 0.92;
+          ctx.fillStyle = ap.color;
+          ctx.beginPath();
+          ctx.arc(x, y, ap.size * (0.45 + 0.55 * a), 0, Math.PI * 2);
+          ctx.fill();
         }
 
         for (let i = morphStream.length - 1; i >= 0; i--) {
