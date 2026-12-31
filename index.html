@@ -365,10 +365,10 @@
     </button>
   </div>
 
-  <audio id="bgAudio" loop preload="auto">
-    <source src="music.mp3" type="audio/mpeg" />
-    <source src="music.m4a" type="audio/mp4" />
-    <source src="audio.mp3" type="audio/mpeg" />
+  <audio id="bgAudio" autoplay loop preload="auto" playsinline>
+    <source src="./music.mp3?v=2" type="audio/mpeg" />
+    <source src="./music.m4a?v=2" type="audio/mp4" />
+    <source src="./audio.mp3?v=2" type="audio/mpeg" />
   </audio>
 
   <div class="photo-hint hidden" id="photoHint">
@@ -400,7 +400,7 @@
       const hintAddBtn = document.getElementById('hintAddBtn');
       const fileInput = document.getElementById('fileInput');
 
-      // Background music controller (auto-plays on first interaction, loops, syncs with Replay)
+      // Background music controller (attempts autoplay ON by default, retries on first interaction, syncs with Replay)
       let musicWanted = true;
       function updateMusicUI(isPlaying) {
         musicBtn.classList.toggle('playing', isPlaying);
@@ -408,6 +408,8 @@
       }
       function tryStartMusic() {
         if (!musicWanted || !bgAudio) return;
+        bgAudio.muted = false;
+        bgAudio.volume = 0.9;
         const p = bgAudio.play();
         if (p && typeof p.then === 'function') {
           p.then(() => updateMusicUI(true)).catch(() => updateMusicUI(false));
@@ -424,9 +426,14 @@
           updateMusicUI(false);
         }
       });
-      window.addEventListener('pointerdown', () => {
-        if (musicWanted && bgAudio.paused) tryStartMusic();
-      }, { once: true });
+      ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((ev) => {
+        window.addEventListener(ev, () => {
+          if (musicWanted && bgAudio.paused) tryStartMusic();
+        }, { once: true, passive: true });
+      });
+      // Immediately attempt autoplay on load
+      tryStartMusic();
+      window.addEventListener('load', tryStartMusic);
 
       let W = 0, H = 0, DPR = 1;
       function resize() {
@@ -626,6 +633,7 @@
         g.fillStyle = '#240310';
         g.fillRect(0, 0, size, size);
 
+        // Draw crisp duotone portrait directly with NO alpha-mask risk (zero chance of invisible image!)
         if (img) {
           const iw = img.naturalWidth || img.width;
           const ih = img.naturalHeight || img.height;
@@ -633,31 +641,44 @@
           const dw = iw * scale;
           const dh = ih * scale;
           const dx = (size - dw) * 0.5;
-          const dy = (size - dh) * 0.4;
+          const dy = (size - dh) * 0.36;
 
           g.save();
-          g.filter = 'grayscale(100%) contrast(1.16) brightness(1.08)';
           g.drawImage(img, dx, dy, dw, dh);
+          g.restore();
+
+          // Soft vivid pink/magenta duotone tint (matches the reel screenshot cleanly!)
+          g.save();
+          g.globalCompositeOperation = 'color';
+          g.fillStyle = '#ff2678';
+          g.fillRect(0, 0, size, size);
           g.restore();
 
           g.save();
           g.globalCompositeOperation = 'multiply';
-          const mul = g.createLinearGradient(0, 0, size * 0.3, size);
-          mul.addColorStop(0, '#ff5aa0');
-          mul.addColorStop(0.5, '#ff2678');
-          mul.addColorStop(1, '#c80f58');
+          const mul = g.createLinearGradient(0, 0, 0, size);
+          mul.addColorStop(0, 'rgba(255, 130, 182, 0.78)');
+          mul.addColorStop(0.55, 'rgba(255, 70, 145, 0.78)');
+          mul.addColorStop(1, 'rgba(195, 22, 86, 0.86)');
           g.fillStyle = mul;
           g.fillRect(0, 0, size, size);
           g.restore();
 
-          g.save();
-          g.globalCompositeOperation = 'screen';
-          const scr = g.createRadialGradient(size * 0.5, size * 0.45, 12, size * 0.5, size * 0.5, size * 0.58);
-          scr.addColorStop(0, 'rgba(255, 130, 180, 0.32)');
-          scr.addColorStop(1, 'rgba(255, 36, 118, 0.12)');
-          g.fillStyle = scr;
-          g.fillRect(0, 0, size, size);
-          g.restore();
+          // Soft feathered vignette edges in deep burgundy so it blends seamlessly into the woven card
+          const edge = 46;
+          let eg;
+          eg = g.createLinearGradient(0, 0, 0, edge);
+          eg.addColorStop(0, 'rgba(66, 6, 28, 0.96)'); eg.addColorStop(1, 'rgba(66, 6, 28, 0)');
+          g.fillStyle = eg; g.fillRect(0, 0, size, edge);
+          eg = g.createLinearGradient(0, size - edge, 0, size);
+          eg.addColorStop(0, 'rgba(66, 6, 28, 0)'); eg.addColorStop(1, 'rgba(66, 6, 28, 0.96)');
+          g.fillStyle = eg; g.fillRect(0, size - edge, size, edge);
+          eg = g.createLinearGradient(0, 0, edge, 0);
+          eg.addColorStop(0, 'rgba(66, 6, 28, 0.96)'); eg.addColorStop(1, 'rgba(66, 6, 28, 0)');
+          g.fillStyle = eg; g.fillRect(0, 0, edge, size);
+          eg = g.createLinearGradient(size - edge, 0, size, 0);
+          eg.addColorStop(0, 'rgba(66, 6, 28, 0)'); eg.addColorStop(1, 'rgba(66, 6, 28, 0.96)');
+          g.fillStyle = eg; g.fillRect(size - edge, 0, edge, size);
         } else {
           const bg = g.createRadialGradient(size * 0.5, size * 0.45, 20, size * 0.5, size * 0.5, size * 0.62);
           bg.addColorStop(0, '#ff4f94');
@@ -666,38 +687,6 @@
           g.fillStyle = bg;
           g.fillRect(0, 0, size, size);
         }
-
-        // Soft feathered edge matching Frame 3 square portrait inside burgundy silk
-        const f = 32;
-        const vm = document.createElement('canvas');
-        vm.width = size;
-        vm.height = size;
-        const vg = vm.getContext('2d');
-        const vGrad = vg.createLinearGradient(0, 0, 0, size);
-        vGrad.addColorStop(0, 'rgba(255,255,255,0)');
-        vGrad.addColorStop(f / size, 'rgba(255,255,255,1)');
-        vGrad.addColorStop(1 - f / size, 'rgba(255,255,255,1)');
-        vGrad.addColorStop(1, 'rgba(255,255,255,0)');
-        vg.fillStyle = vGrad;
-        vg.fillRect(0, 0, size, size);
-
-        const hm = document.createElement('canvas');
-        hm.width = size;
-        hm.height = size;
-        const hg = hm.getContext('2d');
-        const hGrad = hg.createLinearGradient(0, 0, size, 0);
-        hGrad.addColorStop(0, 'rgba(255,255,255,0)');
-        hGrad.addColorStop(f / size, 'rgba(255,255,255,1)');
-        hGrad.addColorStop(1 - f / size, 'rgba(255,255,255,1)');
-        hGrad.addColorStop(1, 'rgba(255,255,255,0)');
-        hg.fillStyle = hGrad;
-        hg.fillRect(0, 0, size, size);
-
-        g.save();
-        g.globalCompositeOperation = 'destination-in';
-        g.drawImage(vm, 0, 0);
-        g.drawImage(hm, 0, 0);
-        g.restore();
 
         return c;
       }
@@ -877,7 +866,6 @@
             return;
           }
           const img = new Image();
-          img.crossOrigin = 'anonymous';
           img.onload = () => applyPhotoImage(img);
           img.onerror = () => { idx++; next(); };
           img.src = candidates[idx];
