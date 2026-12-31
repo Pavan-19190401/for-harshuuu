@@ -296,6 +296,28 @@
     }
 
     #fileInput { display: none; }
+
+    .eq {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 11px;
+    }
+    .eq i {
+      display: block;
+      width: 2px;
+      height: 4px;
+      background: #ff9ec2;
+      border-radius: 2px;
+      transition: height 0.2s ease;
+    }
+    .pill-btn.playing .eq i:nth-child(1) { animation: eqb 0.7s infinite ease-in-out alternate; }
+    .pill-btn.playing .eq i:nth-child(2) { animation: eqb 0.55s 0.15s infinite ease-in-out alternate; }
+    .pill-btn.playing .eq i:nth-child(3) { animation: eqb 0.8s 0.3s infinite ease-in-out alternate; }
+    @keyframes eqb {
+      from { height: 3px; }
+      to { height: 11px; }
+    }
   </style>
 </head>
 <body>
@@ -329,6 +351,10 @@
   </div>
 
   <div class="controls" id="controls">
+    <button class="pill-btn" id="musicBtn" title="Play / mute music">
+      <span class="eq"><i></i><i></i><i></i></span>
+      <span id="musicLabel">Music</span>
+    </button>
     <button class="pill-btn" id="photoBtn" title="Choose photo">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
       Photo
@@ -338,6 +364,12 @@
       Replay
     </button>
   </div>
+
+  <audio id="bgAudio" loop preload="auto">
+    <source src="music.mp3" type="audio/mpeg" />
+    <source src="music.m4a" type="audio/mp4" />
+    <source src="audio.mp3" type="audio/mpeg" />
+  </audio>
 
   <div class="photo-hint hidden" id="photoHint">
     <span>Add harshuuu's photo to personalize the card &amp; lantern</span>
@@ -359,11 +391,42 @@
       const finaleTop = document.getElementById('finaleTop');
       const finaleBottom = document.getElementById('finaleBottom');
       const controls = document.getElementById('controls');
+      const musicBtn = document.getElementById('musicBtn');
+      const musicLabel = document.getElementById('musicLabel');
+      const bgAudio = document.getElementById('bgAudio');
       const photoBtn = document.getElementById('photoBtn');
       const replayBtn = document.getElementById('replayBtn');
       const photoHint = document.getElementById('photoHint');
       const hintAddBtn = document.getElementById('hintAddBtn');
       const fileInput = document.getElementById('fileInput');
+
+      // Background music controller (auto-plays on first interaction, loops, syncs with Replay)
+      let musicWanted = true;
+      function updateMusicUI(isPlaying) {
+        musicBtn.classList.toggle('playing', isPlaying);
+        musicLabel.textContent = isPlaying ? 'Sound on' : 'Music';
+      }
+      function tryStartMusic() {
+        if (!musicWanted || !bgAudio) return;
+        const p = bgAudio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => updateMusicUI(true)).catch(() => updateMusicUI(false));
+        }
+      }
+      musicBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (bgAudio.paused) {
+          musicWanted = true;
+          tryStartMusic();
+        } else {
+          musicWanted = false;
+          bgAudio.pause();
+          updateMusicUI(false);
+        }
+      });
+      window.addEventListener('pointerdown', () => {
+        if (musicWanted && bgAudio.paused) tryStartMusic();
+      }, { once: true });
 
       let W = 0, H = 0, DPR = 1;
       function resize() {
@@ -1081,7 +1144,13 @@
         finaleBottom.classList.remove('visible');
       }
 
-      replayBtn.addEventListener('click', resetTimeline);
+      replayBtn.addEventListener('click', () => {
+        resetTimeline();
+        if (musicWanted && bgAudio) {
+          bgAudio.currentTime = 0;
+          tryStartMusic();
+        }
+      });
 
       function once(key, cond, fn) {
         if (cond && !firedFlags[key]) {
